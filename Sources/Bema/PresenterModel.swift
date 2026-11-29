@@ -142,11 +142,15 @@ final class PresenterModel: ObservableObject {
     private var screenObserver: NSObjectProtocol?
     /// How many displays are connected, kept current so views that depend on it redraw.
     @Published private(set) var displayCount = NSScreen.screens.count
+    /// Displays are mirrored: more than one is connected but macOS shows apps one screen.
+    @Published private(set) var displaysMirrored = DisplayMirroring.isOn()
 
     private func displaysChanged() {
         displayCount = NSScreen.screens.count
+        displaysMirrored = DisplayMirroring.isOn()
         let rehearsing = phase == .presenting && !audienceFullScreen
-        notice = AudienceDisplay.noticeAfterDisplaysChanged(current: notice, displayCount: displayCount, rehearsingInWindow: rehearsing)
+        notice = AudienceDisplay.noticeAfterDisplaysChanged(current: notice, displayCount: displayCount,
+                                                            rehearsingInWindow: rehearsing, mirrored: displaysMirrored)
     }
     private var pollTask: Task<Void, Never>?
     /// Slide pictures by slide and size. Evicts the least-used ones past about 400 MB, rather than
@@ -404,7 +408,8 @@ final class PresenterModel: ObservableObject {
                 startTimerForShow()
                 // Replace any display notice left from an earlier start (a stale "only one display" stayed
                 // after a second display was connected and the show restarted).
-                if let displayNotice = AudienceDisplay.noticeAfterStart(fullScreen: fullScreen, displayCount: screens.count) {
+                if let displayNotice = AudienceDisplay.noticeAfterStart(fullScreen: fullScreen, displayCount: screens.count,
+                                                                                mirrored: DisplayMirroring.isOn()) {
                     notice = displayNotice
                 } else if let current = notice, AudienceDisplay.notices.contains(current) {
                     notice = nil

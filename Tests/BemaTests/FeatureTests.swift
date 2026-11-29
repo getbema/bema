@@ -387,4 +387,33 @@ final class AudienceDisplayTests: XCTestCase {
                                                                   rehearsingInWindow: true), "Slide previews aren't available")
         XCTAssertNil(AudienceDisplay.noticeAfterDisplaysChanged(current: nil, displayCount: 2, rehearsingInWindow: true))
     }
+
+    func testMirroredDisplaysGetTheirOwnNotice() {
+        // Mirroring makes two displays look like one: say so instead of "only one display".
+        XCTAssertEqual(AudienceDisplay.noticeAfterStart(fullScreen: false, displayCount: 1, mirrored: true),
+                       AudienceDisplay.mirroredNotice)
+        XCTAssertNil(AudienceDisplay.noticeAfterStart(fullScreen: true, displayCount: 2, mirrored: false))
+        // Mirroring turned off mid-rehearsal: the second display appears, so point at restarting.
+        XCTAssertEqual(AudienceDisplay.noticeAfterDisplaysChanged(current: AudienceDisplay.mirroredNotice, displayCount: 2,
+                                                                  rehearsingInWindow: true), AudienceDisplay.displayAddedNotice)
+        // Mirroring turned on mid-rehearsal.
+        XCTAssertEqual(AudienceDisplay.noticeAfterDisplaysChanged(current: AudienceDisplay.displayAddedNotice, displayCount: 1,
+                                                                  rehearsingInWindow: true, mirrored: true),
+                       AudienceDisplay.mirroredNotice)
+        XCTAssertTrue(AudienceDisplay.setupHint(displayCount: 1, mirrored: true).contains("mirrored"))
+        XCTAssertEqual(AudienceDisplay.setupHint(displayCount: 1, mirrored: false),
+                       "One display connected: slides open in a window for rehearsal")
+    }
+
+    @MainActor func testTheMirroredNoticeOffersDisplaySettings() throws {
+        _ = NSApplication.shared
+        let model = PresenterModel()
+        let view = NoticeBar(text: AudienceDisplay.mirroredNotice).environmentObject(model)
+            .frame(width: 1320).environment(\.colorScheme, .dark)
+        let renderer = ImageRenderer(content: view)
+        renderer.scale = 2
+        let image = try XCTUnwrap(renderer.nsImage)
+        let png = try XCTUnwrap(NSBitmapImageRep(data: try XCTUnwrap(image.tiffRepresentation))?.representation(using: .png, properties: [:]))
+        try png.write(to: FileManager.default.temporaryDirectory.appendingPathComponent("bema-notice-mirrored.png"))
+    }
 }

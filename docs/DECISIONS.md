@@ -2,6 +2,10 @@
 
 Choices made while building Bema, with the reason, so they are not re-argued or quietly undone. Newest first. Add one whenever a choice is made that the code alone would not explain.
 
+## 2026-11-29
+
+- **Mirrored displays get a notice, not an automatic fix.** Bema could turn mirroring off itself through Core Graphics, but that changes a system setting and rearranges the person's screens mid-talk without asking. Saying what's wrong and opening Displays settings leaves the choice with them. Mirroring is detected with Core Graphics (any online display in a mirror set), because `NSScreen` lists a mirrored pair as one screen.
+
 ## 2026-11-24
 
 - **The build scripts don't leave launchable copies of Bema behind.** Launch Services opens the newest version of a bundle id it knows, wherever it is, so a release build left in `build/release` won over the installed app and was running while Sparkle updated /Applications, and the installer didn't launch. Removing the copies is simpler than asking people to watch which Bema they opened. The development build in ~/Applications stays by design; it never updates itself, so it can be opened instead of an older /Applications copy.

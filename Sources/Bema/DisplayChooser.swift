@@ -20,20 +20,51 @@ enum AudienceDisplay {
     static let oneDisplayNotice = "Only one display is connected, so the slideshow is in a window for rehearsal."
     static let sameDisplayNotice = "The slides are on the same display as Bema, so the slideshow is in a window. Choose another display in “Slides on” and restart the show for full screen."
     static let displayAddedNotice = "Another display is connected. End and restart the show to put the slides on it full screen."
-    static let notices: Set<String> = [oneDisplayNotice, sameDisplayNotice, displayAddedNotice]
+    /// Mirrored displays reach apps as one screen, so "only one display" would be wrong: say what to change.
+    static let mirroredNotice = "Your displays are mirrored, so macOS shows them as one and the slideshow is in a window. In Displays settings, set the other display to Extended display, then end and restart the show."
+    static let notices: Set<String> = [oneDisplayNotice, sameDisplayNotice, displayAddedNotice, mirroredNotice]
 
     /// The display notice after a show starts: nil when the slides went full screen on their own display.
-    static func noticeAfterStart(fullScreen: Bool, displayCount: Int) -> String? {
+    static func noticeAfterStart(fullScreen: Bool, displayCount: Int, mirrored: Bool = false) -> String? {
         if fullScreen { return nil }
-        return displayCount > 1 ? sameDisplayNotice : oneDisplayNotice
+        if displayCount > 1 { return sameDisplayNotice }
+        return mirrored ? mirroredNotice : oneDisplayNotice
     }
 
     /// The notice to show after the connected displays change, given the one showing now.
     /// Only display notices are touched; any other notice stays.
-    static func noticeAfterDisplaysChanged(current: String?, displayCount: Int, rehearsingInWindow: Bool) -> String? {
+    static func noticeAfterDisplaysChanged(current: String?, displayCount: Int, rehearsingInWindow: Bool,
+                                           mirrored: Bool = false) -> String? {
         guard let current, notices.contains(current) else { return current }
-        if displayCount <= 1 { return rehearsingInWindow ? oneDisplayNotice : nil }
+        if displayCount <= 1 { return rehearsingInWindow ? (mirrored ? mirroredNotice : oneDisplayNotice) : nil }
         return rehearsingInWindow ? displayAddedNotice : nil
+    }
+
+    /// The setup line under the audience display picker.
+    static func setupHint(displayCount: Int, mirrored: Bool) -> String {
+        if displayCount > 1 { return "Slides open full screen on this display" }
+        return mirrored ? "Displays are mirrored: slides open in a window. Set the other display to Extended display for full screen"
+                        : "One display connected: slides open in a window for rehearsal"
+    }
+}
+
+/// Whether macOS is mirroring displays: then several displays are connected but apps see one screen.
+enum DisplayMirroring {
+    static func isOn() -> Bool {
+        var count: UInt32 = 0
+        guard CGGetOnlineDisplayList(0, nil, &count) == .success, count > 1 else { return false }
+        var ids = [CGDirectDisplayID](repeating: 0, count: Int(count))
+        guard CGGetOnlineDisplayList(count, &ids, &count) == .success else { return false }
+        return ids.prefix(Int(count)).contains {
+            CGDisplayIsInMirrorSet($0) != 0 || CGDisplayIsInHWMirrorSet($0) != 0 || CGDisplayMirrorsDisplay($0) != kCGNullDirectDisplay
+        }
+    }
+
+    /// Opens System Settings at Displays, where mirroring is turned off.
+    static func openDisplaySettings() {
+        if let url = URL(string: "x-apple.systempreferences:com.apple.Displays-Settings.extension") {
+            NSWorkspace.shared.open(url)
+        }
     }
 }
 

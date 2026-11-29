@@ -277,10 +277,12 @@ struct PreflightPanel: View {
 
                     CheckCard(ok: true, title: "Audience display") {
                         AudienceDisplayPicker(style: .field)
-                        Text(model.displayCount > 1
-                             ? "Slides open full screen on this display"
-                             : "One display connected: slides open in a window for rehearsal")
+                        Text(AudienceDisplay.setupHint(displayCount: model.displayCount, mirrored: model.displaysMirrored))
                             .font(.system(size: 12)).foregroundStyle(Theme.muted)
+                        if model.displayCount <= 1 && model.displaysMirrored {
+                            Button("Open Displays settings") { DisplayMirroring.openDisplaySettings() }
+                                .buttonStyle(PillButtonStyle(kind: .normal, height: 28))
+                        }
                     }
 
                     if model.accessibilityGranted {
@@ -443,6 +445,10 @@ struct NoticeBar: View {
                 .frame(width: 20, height: 20).background(Circle().fill(Color(hex: 0x4A3714)))
             Text(text).font(.system(size: 13)).foregroundStyle(Theme.warnText)
                 .frame(maxWidth: .infinity, alignment: .leading)
+            if text == AudienceDisplay.mirroredNotice {
+                Button("Open Displays settings") { DisplayMirroring.openDisplaySettings() }
+                    .buttonStyle(PillButtonStyle(kind: .warning, height: 30))
+            }
             if model.showAccessibilityHelp {
                 Button("Open Accessibility settings") { PowerPointController.openAccessibilitySettings() }
                     .buttonStyle(PillButtonStyle(kind: .warning, height: 30))
