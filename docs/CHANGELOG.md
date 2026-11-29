@@ -6,7 +6,7 @@ Each entry says what changed and, where it applies, what was **not verified**.
 
 ## 2026-11-29
 
-### Bema says when displays are mirrored
+### Bema says when displays are mirrored (Bema 0.1.21)
 - With a TV mirroring the laptop, the slideshow opened in a window and Bema said *Only one display is connected*: mirroring makes macOS show apps a single screen. Bema now checks for mirroring and says *Your displays are mirrored…* with an **Open Displays settings** button, in the notice during a show and under the audience display before one. Turning mirroring off mid-show replaces it with the usual *restart the show* notice.
 - Checked: tests for which notice shows with and without mirroring and when mirroring changes mid-show; a render of the notice with its button. Not verified: live detection with mirroring on (it had already been turned off on the maintainer's Mac), or that the settings link opens the Displays pane on every macOS version.
 
