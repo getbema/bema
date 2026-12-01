@@ -29,7 +29,7 @@ final class PresenterModel: ObservableObject {
             }
         }
     }
-    @Published private(set) var deckURL: URL?
+    @Published internal(set) var deckURL: URL?   // settable inside the module for tests
     /// The slides with any draft notes filled in: what the notes panel, prompter and remote show.
     @Published private(set) var slides: [SlideInfo] = []
     /// The slides as the deck has them.
@@ -108,6 +108,9 @@ final class PresenterModel: ObservableObject {
     @Published private(set) var accessibilityGranted = PowerPointController.hasAccessibility
     /// The deck currently open in PowerPoint's front window (offered as "Present …").
     @Published private(set) var openInPowerPoint: URL?
+    /// Every deck open in PowerPoint and Keynote, the one in front first: the welcome screen and the
+    /// deck menu offer them.
+    @Published private(set) var openDecks: [URL] = []
     private var permissionTimer: Timer?
 
     // Timer
@@ -188,7 +191,11 @@ final class PresenterModel: ObservableObject {
         Task { await loadDeck(url) }
     }
 
+    /// Counts loads, so a check of the open decks that began before another deck loaded can't close it.
+    private var loadGeneration = 0
+
     private func loadDeck(_ url: URL) async {
+        loadGeneration += 1
         if phase == .presenting || steppedOut { await endShow() }
         pollTask?.cancel()
         deckURL = url
@@ -308,6 +315,7 @@ final class PresenterModel: ObservableObject {
 
     /// The deck in PowerPoint's or Keynote's front window (whichever was used last).
     func refreshOpenInPowerPoint() async {
+        let generation = loadGeneration
         let front = NSWorkspace.shared.frontmostApplication?.bundleIdentifier
         let keynoteFirst = front == KeynoteController.bundleID
             || (front != PowerPointController.bundleID && !SlideshowApps.isRunning(PowerPointController.bundleID))
@@ -317,6 +325,22 @@ final class PresenterModel: ObservableObject {
         }
         if found?.0 != openInPowerPoint { openInPowerPoint = found?.0 }
         if let name = found?.1, name != openInAppName { openInAppName = name }
+
+        var lists: [[URL]] = []
+        var unknown = false
+        for watcher in [powerPointWatcher, keynoteWatcher] as [SlideshowController] {
+            if let list = await watcher.openPresentationURLs() { lists.append(list) } else { unknown = true }
+        }
+        let all = OpenDecks.merge(front: found?.0, lists)
+        if all != openDecks { openDecks = all }
+        // The deck was closed in PowerPoint or Keynote while Bema wasn't presenting it: close it here too,
+        // so the welcome screen offers the decks that are still open.
+        if phase == .ready, !steppedOut, powerPointReady, generation == loadGeneration,
+           OpenDecks.wasClosed(loaded: deckURL, open: unknown ? nil : all) {
+            let name = deckName, appName = app.appName
+            closeDeck()
+            notice = "“\(name)” was closed in \(appName), so Bema closed it too."
+        }
     }
 
     /// Present the deck that's open in PowerPoint (the global shortcut, the Dock menu, the welcome card).
@@ -392,6 +416,9 @@ final class PresenterModel: ObservableObject {
                 }
             }
             let screen = audienceScreen()
+            // The slides are going on Bema's own display: move Bema to another one first, as PowerPoint's
+            // Swap Displays does, so the slides can be full screen.
+            await movePresenterOff(screen)
             let presenterScreen = presenterWindow?.screen
             let fullScreen = screens.count > 1 && screen != presenterScreen
             if fullScreen && !PowerPointController.hasAccessibility {
@@ -813,6 +840,27 @@ final class PresenterModel: ObservableObject {
         } else if let w = NSApp.windows.first(where: { $0.identifier?.rawValue.hasPrefix("main") == true }) {
             if w.isMiniaturized { w.deminiaturize(nil) }
             w.makeKeyAndOrderFront(nil)
+        }
+    }
+
+    /// Moves the presenter window to another display when it's on `audience`. A window in macOS full
+    /// screen leaves it first and goes back into it on the new display.
+    private func movePresenterOff(_ audience: NSScreen) async {
+        guard let window = presenterWindow, let current = window.screen,
+              let name = AudienceDisplay.displayForPresenter(audience: audience.localizedName, presenter: current.localizedName,
+                                                             displays: screens.map(\.localizedName)),
+              let target = screens.first(where: { $0.localizedName == name && $0 != audience }) else { return }
+        let wasFullScreen = window.styleMask.contains(.fullScreen)
+        if wasFullScreen {
+            window.toggleFullScreen(nil)
+            try? await Task.sleep(for: .milliseconds(900))
+        }
+        let frame = AudienceDisplay.movedFrame(window.frame, from: current.visibleFrame, to: target.visibleFrame)
+        window.setFrame(frame, display: true)
+        if wasFullScreen {
+            try? await Task.sleep(for: .milliseconds(300))
+            window.toggleFullScreen(nil)
+            try? await Task.sleep(for: .milliseconds(900))
         }
     }
 

@@ -2,6 +2,13 @@
 
 Choices made while building Bema, with the reason, so they are not re-argued or quietly undone. Newest first. Add one whenever a choice is made that the code alone would not explain.
 
+## 2026-12-01
+
+- **Picking Bema's own display for the slides moves Bema, not the slides.** The person chose where the audience looks; that choice wins, as in PowerPoint's Swap Displays. Bema doesn't move back after the show: windows jumping on their own is more surprising than staying where the talk left them, and the next show on the same display needs no move.
+
+- **Bema closes a deck when it's closed in PowerPoint or Keynote, but not during a show.** People treat Bema as following the app, so a deck closed there and still shown here looked stuck. During a show (and while stepped out) the deck stays: closing it mid-talk would end the timer and lose the place, and PowerPoint may close the deck itself. Bema only closes a deck it opened in the app successfully, only when both apps answered (a busy PowerPoint never closes it), and never with an answer that started before another deck was loaded.
+- **The deck menu is hidden during a show.** Switching decks ends the show, so during one the name is plain text; File → Close Presentation is still there for a deliberate close.
+
 ## 2026-11-29
 
 - **Mirrored displays get a notice, not an automatic fix.** Bema could turn mirroring off itself through Core Graphics, but that changes a system setting and rearranges the person's screens mid-talk without asking. Saying what's wrong and opening Displays settings leaves the choice with them. Mirroring is detected with Core Graphics (any online display in a mirror set), because `NSScreen` lists a mirrored pair as one screen.

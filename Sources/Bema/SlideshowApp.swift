@@ -26,6 +26,9 @@ protocol SlideshowController: AnyObject {
     /// The deck in the app's front window: a file on this Mac, or (PowerPoint) the web address of a deck
     /// opened from OneDrive, SharePoint or Teams. Never launches the app.
     func activePresentationURL() async -> URL?
+    /// Every deck open in the app, as `activePresentationURL` gives them; empty when the app isn't
+    /// running, nil when it couldn't be asked. Never launches the app.
+    func openPresentationURLs() async -> [URL]?
 }
 
 extension PowerPointController: SlideshowController {
@@ -41,6 +44,10 @@ enum SlideshowApps {
 
     static func controller(for url: URL) -> SlideshowController {
         keynoteExtensions.contains(url.pathExtension.lowercased()) ? KeynoteController() : PowerPointController()
+    }
+
+    static func appName(for url: URL) -> String {
+        keynoteExtensions.contains(url.pathExtension.lowercased()) ? "Keynote" : "PowerPoint"
     }
 
     static func isRunning(_ bundleID: String) -> Bool {
@@ -385,6 +392,24 @@ final class KeynoteController: SlideshowController {
         guard let path, path.hasPrefix("/"), FileManager.default.fileExists(atPath: path),
               SlideshowApps.keynoteExtensions.contains(URL(fileURLWithPath: path).pathExtension.lowercased()) else { return nil }
         return URL(fileURLWithPath: path)
+    }
+
+    func openPresentationURLs() async -> [URL]? {
+        guard SlideshowApps.isRunning(bundleID) else { return [] }
+        guard let text = try? await runner.run("""
+        \(tellKeynote)
+            set deckPaths to ""
+            repeat with i from 1 to (count of documents)
+                try
+                    set deckPaths to deckPaths & (POSIX path of ((file of document i) as alias)) & linefeed
+                end try
+            end repeat
+            return deckPaths
+        end tell
+        """) else { return nil }
+        return OpenDecks.urls(fromLines: text).filter {
+            SlideshowApps.keynoteExtensions.contains($0.pathExtension.lowercased())
+        }
     }
 }
 

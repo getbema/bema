@@ -129,8 +129,22 @@ struct WelcomeView: View {
                             .onTapGesture { model.notice = nil }
                     }
 
-                    if let open = model.openInPowerPoint {
+                    if let open = model.openDecks.first {
                         OpenInPowerPointCard(url: open)
+                    }
+                    if model.openDecks.count > 1 {
+                        VStack(alignment: .leading, spacing: 10) {
+                            CapsLabel("Also open")
+                            VStack(spacing: 0) {
+                                ForEach(Array(model.openDecks.dropFirst().enumerated()), id: \.element) { index, url in
+                                    if index > 0 { Divider().overlay(Theme.border) }
+                                    RecentRow(url: url)
+                                }
+                            }
+                            .background(RoundedRectangle(cornerRadius: 12).fill(Theme.panel))
+                            .overlay(RoundedRectangle(cornerRadius: 12).strokeBorder(Theme.border))
+                            .clipShape(RoundedRectangle(cornerRadius: 12))
+                        }
                     }
 
                     VStack(spacing: 18) {
@@ -207,7 +221,7 @@ struct OpenInPowerPointCard: View {
                     }.padding(6)
                 }
             VStack(alignment: .leading, spacing: 3) {
-                CapsLabel("Open in \(model.openInAppName)", color: Theme.accent)
+                CapsLabel("Open in \(SlideshowApps.appName(for: url))", color: Theme.accent)
                 Text(url.deletingPathExtension().lastPathComponent)
                     .font(.system(size: 16, weight: .semibold)).lineLimit(1)
             }
@@ -557,7 +571,11 @@ struct ShowControl: View {
                             .fixedSize()
                             .help("Rehearsal mode: a timing report opens when the show ends")
                     }
-                    Text(model.deckName).font(.system(size: 14, weight: .semibold)).lineLimit(1)
+                    if model.phase == .presenting || model.steppedOut {
+                        Text(model.deckName).font(.system(size: 14, weight: .semibold)).lineLimit(1)
+                    } else {
+                        DeckMenu()
+                    }
                 }
                 if model.phase == .presenting {
                     Text("Slides on \(model.presentingOn) · \(model.audienceFullScreen ? "full screen" : "in a window")")
@@ -572,6 +590,39 @@ struct ShowControl: View {
             .frame(minWidth: 110, maxWidth: 180, alignment: .leading)
             .layoutPriority(-1)
         }
+    }
+}
+
+/// The deck's name in the top bar, as a menu: switch to another deck open in PowerPoint or Keynote,
+/// open one, or close this one. Not offered during a show, where a stray click would end it.
+struct DeckMenu: View {
+    @EnvironmentObject private var model: PresenterModel
+
+    var body: some View {
+        Menu {
+            let others = OpenDecks.others(open: model.openDecks, loaded: model.deckURL)
+            if !others.isEmpty {
+                Section("Open in PowerPoint or Keynote") {
+                    ForEach(others, id: \.self) { url in
+                        Button(url.deletingPathExtension().lastPathComponent) { model.load(url) }
+                    }
+                }
+                Divider()
+            }
+            Button("Open Presentation…") { model.openPanel() }
+            Button("Close Presentation") { model.closeDeck() }
+        } label: {
+            HStack(spacing: 5) {
+                Text(model.deckName).font(.system(size: 14, weight: .semibold)).lineLimit(1)
+                Image(systemName: "chevron.down").font(.system(size: 9, weight: .bold)).foregroundStyle(Theme.muted)
+            }
+            .contentShape(Rectangle())
+        }
+        .menuStyle(.button)
+        .buttonStyle(.plain)
+        .menuIndicator(.hidden)
+        .help("Switch to another open deck, or close this one")
+        .accessibilityLabel("Deck: \(model.deckName)")
     }
 }
 

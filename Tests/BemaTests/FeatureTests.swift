@@ -388,6 +388,28 @@ final class AudienceDisplayTests: XCTestCase {
         XCTAssertNil(AudienceDisplay.noticeAfterDisplaysChanged(current: nil, displayCount: 2, rehearsingInWindow: true))
     }
 
+    func testBemaMovesOffTheDisplayTheSlidesGoOn() {
+        let displays = ["Built-in Retina Display", "Acme 24"]
+        // Slides picked for the display Bema is on: Bema goes to the other one (Swap Displays).
+        XCTAssertEqual(AudienceDisplay.displayForPresenter(audience: "Acme 24", presenter: "Acme 24", displays: displays),
+                       "Built-in Retina Display")
+        // Already apart, or nowhere to go: stay.
+        XCTAssertNil(AudienceDisplay.displayForPresenter(audience: "Acme 24", presenter: "Built-in Retina Display", displays: displays))
+        XCTAssertNil(AudienceDisplay.displayForPresenter(audience: "Acme 24", presenter: "Acme 24", displays: ["Acme 24"]))
+        XCTAssertNil(AudienceDisplay.displayForPresenter(audience: "Acme 24", presenter: nil, displays: displays))
+    }
+
+    func testTheMovedWindowFitsTheNewDisplay() {
+        let big = CGRect(x: 0, y: 0, width: 1920, height: 1050), small = CGRect(x: -1512, y: 0, width: 1512, height: 944)
+        // Filling the old display: fills the new one.
+        XCTAssertEqual(AudienceDisplay.movedFrame(big, from: big, to: small), small)
+        // Smaller window: keeps its size where it fits, shrinks where it doesn't, stays on the new display.
+        let moved = AudienceDisplay.movedFrame(CGRect(x: 100, y: 50, width: 1600, height: 900), from: big, to: small)
+        XCTAssertEqual(moved.width, 1512)
+        XCTAssertEqual(moved.height, 900)
+        XCTAssertTrue(small.contains(moved))
+    }
+
     func testMirroredDisplaysGetTheirOwnNotice() {
         // Mirroring makes two displays look like one: say so instead of "only one display".
         XCTAssertEqual(AudienceDisplay.noticeAfterStart(fullScreen: false, displayCount: 1, mirrored: true),

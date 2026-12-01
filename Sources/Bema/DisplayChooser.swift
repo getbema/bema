@@ -15,6 +15,26 @@ enum AudienceDisplay {
         enabled && displayCount > 1
     }
 
+    /// Where Bema's window goes when the slides are put on the display it's on: another display, so the
+    /// slides can be full screen (PowerPoint's Swap Displays). Nil when it needn't move or has nowhere to go.
+    static func displayForPresenter(audience: String, presenter: String?, displays: [String]) -> String? {
+        guard let presenter, presenter == audience else { return nil }
+        return displays.first { $0 != audience }
+    }
+
+    /// Bema's window placed on another display: the same size and relative position where it fits,
+    /// filling the display if it filled the old one.
+    static func movedFrame(_ window: CGRect, from old: CGRect, to new: CGRect) -> CGRect {
+        let filled = window.width >= old.width - 2 && window.height >= old.height - 2
+        if filled || old.width <= 0 || old.height <= 0 { return new }
+        let width = min(window.width, new.width), height = min(window.height, new.height)
+        let fx = (window.minX - old.minX) / max(old.width - window.width, 1)
+        let fy = (window.minY - old.minY) / max(old.height - window.height, 1)
+        let x = new.minX + max(0, min(1, fx)) * (new.width - width)
+        let y = new.minY + max(0, min(1, fy)) * (new.height - height)
+        return CGRect(x: x.rounded(), y: y.rounded(), width: width, height: height)
+    }
+
     /// Notices about where the slides went. They describe the displays at one moment, so each is
     /// replaced (or cleared) when the show starts again or a display comes or goes.
     static let oneDisplayNotice = "Only one display is connected, so the slideshow is in a window for rehearsal."
@@ -115,10 +135,10 @@ struct DisplayChooser: View {
                 }
             }
 
-            if options.first(where: { $0.name == selection })?.hasBema == true {
-                Label("Bema is on this display too, so the slideshow opens in a window here. Pick another display for full screen.",
-                      systemImage: "exclamationmark.triangle.fill")
-                    .font(.system(size: 12)).foregroundStyle(Theme.warnText)
+            if options.first(where: { $0.name == selection })?.hasBema == true,
+               let other = AudienceDisplay.displayForPresenter(audience: selection, presenter: selection, displays: options.map(\.name)) {
+                Label("Bema moves to \(other), and the slides go full screen here.", systemImage: "arrow.left.arrow.right")
+                    .font(.system(size: 12)).foregroundStyle(Theme.muted)
                     .fixedSize(horizontal: false, vertical: true)
             }
 

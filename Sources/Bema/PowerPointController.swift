@@ -55,6 +55,21 @@ final class PowerPointController {
         return URL(fileURLWithPath: path)
     }
 
+    /// Every deck open in PowerPoint, in its own order. Empty when PowerPoint isn't running.
+    func openPresentationURLs() async -> [URL]? {
+        guard Self.isRunning else { return [] }
+        guard let text = try? await run("""
+        tell application "Microsoft PowerPoint"
+            set deckNames to ""
+            repeat with i from 1 to (count of presentations)
+                set deckNames to deckNames & (full name of presentation i) & linefeed
+            end repeat
+            return deckNames
+        end tell
+        """) else { return nil }
+        return OpenDecks.urls(fromLines: text)
+    }
+
     static var isInstalled: Bool {
         NSWorkspace.shared.urlForApplication(withBundleIdentifier: bundleID) != nil
     }

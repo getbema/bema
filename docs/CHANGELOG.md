@@ -4,6 +4,16 @@ What was built, newest first. The reasons behind choices are in [DECISIONS.md](D
 
 Each entry says what changed and, where it applies, what was **not verified**.
 
+## 2026-12-01
+
+### Slides on Bema's display: Bema moves over, like Swap Displays
+- Choosing the display Bema was on for the slides opened the slideshow in a window there. Now Bema moves its window to another display when the show starts and the slides go full screen on the one chosen, as PowerPoint's Swap Displays does. A window in macOS full screen leaves it, moves and goes back in. The chooser says where Bema will go instead of warning. Bema stays on its new display after the show.
+- Checked: tests for which display Bema moves to (and that it stays put when it's already apart or has nowhere to go) and for fitting the window on the new display. Not verified: live with two displays, including a presenter window in macOS full screen.
+
+### Switch between open decks, and follow a deck closed in PowerPoint
+- Closing a deck in PowerPoint left it in Bema, and there was no visible way to close it or move to another open deck (only **File → Close Presentation**). Now, when Bema isn't presenting, it notices the deck was closed in PowerPoint or Keynote, closes it too and goes back to the welcome screen with a note saying why. The welcome screen lists every open deck: the one in front on the *Open in* card, the rest under *Also open*. Before a show, the deck's name in the top bar is a menu to switch to another open deck, open one, or close this one.
+- Checked: tests for reading the apps' deck lists, putting the front deck first, noticing the loaded deck is gone, never closing when an app couldn't be asked, and which decks the menu offers; a render of the top bar with the deck menu at the narrowest width. Not verified: live with several decks in PowerPoint and Keynote, the AppleScript lists against real apps (built, not run), or the menu's look in the running app.
+
 ## 2026-11-29
 
 ### Bema says when displays are mirrored (Bema 0.1.21)

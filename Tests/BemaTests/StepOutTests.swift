@@ -21,6 +21,7 @@ private final class FakeSlideshow: SlideshowController {
     func endShow() async throws { ended += 1 }
     func status() async throws -> ShowStatus { .notRunning }
     func activePresentationURL() async -> URL? { nil }
+    func openPresentationURLs() async -> [URL]? { [] }
 }
 
 @MainActor
