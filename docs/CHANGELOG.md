@@ -6,7 +6,7 @@ Each entry says what changed and, where it applies, what was **not verified**.
 
 ## 2026-12-21
 
-### Quit & Reopen works after allowing Screen Recording
+### Quit & Reopen works after allowing Screen Recording (Bema 0.1.24)
 - macOS's **Quit & Reopen** did nothing after Screen Recording was allowed for Bema, because macOS won't quit an app while a sheet is open, and the picker is one. The picker now lets Bema quit. It also checks the permission again when you come back from System Settings, without **Check again**.
 - Checked: a test that the picker's sheet allows quitting, and a small separate app that ignored a quit request with a sheet open and quit with this setting. Not verified: the whole permission request in Bema.
 
