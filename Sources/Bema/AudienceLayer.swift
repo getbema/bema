@@ -43,14 +43,8 @@ final class CameraModel: ObservableObject {
             case .topLeft: return "Top left"
             }
         }
-        var alignment: Alignment {
-            switch self {
-            case .bottomRight: return .bottomTrailing
-            case .bottomLeft: return .bottomLeading
-            case .topRight: return .topTrailing
-            case .topLeft: return .topLeading
-            }
-        }
+        var isLeft: Bool { self == .bottomLeft || self == .topLeft }
+        var isTop: Bool { self == .topRight || self == .topLeft }
     }
 
     /// The camera bubble on the audience slide.
@@ -66,6 +60,33 @@ final class CameraModel: ObservableObject {
     @Published var size: Double = UserDefaults.standard.object(forKey: "cameraSize") as? Double ?? 0.2 {
         didSet { UserDefaults.standard.set(size, forKey: "cameraSize") }
     }
+    /// The bubble's centre on the slide (0...1 across and down) once it's dragged out of a corner.
+    @Published private(set) var spot: CGPoint? = CameraModel.savedSpot {
+        didSet { UserDefaults.standard.set(spot.map { [Double($0.x), Double($0.y)] }, forKey: "cameraSpot") }
+    }
+    private static var savedSpot: CGPoint? {
+        guard let p = UserDefaults.standard.array(forKey: "cameraSpot") as? [Double], p.count == 2 else { return nil }
+        return CGPoint(x: p[0], y: p[1])
+    }
+
+    /// The corner the bubble is in; nil when it was dragged somewhere else.
+    var cornerChoice: Corner? {
+        get { spot == nil ? corner : nil }
+        set { if let newValue { corner = newValue; spot = nil } }
+    }
+
+    /// Moves the bubble's centre to a point on a slide of this size, into a corner when it's close to one.
+    func move(to center: CGPoint, in slide: CGSize) {
+        guard slide.width > 0, slide.height > 0 else { return }
+        if let near = CameraPlacement.corner(near: center, in: slide, size: size) {
+            cornerChoice = near
+        } else {
+            let f = CameraPlacement.frame(in: slide, size: size, corner: corner,
+                                          spot: CGPoint(x: center.x / slide.width, y: center.y / slide.height))
+            spot = CGPoint(x: f.midX / slide.width, y: f.midY / slide.height)
+        }
+    }
+
     @Published private(set) var error: String?
     /// The camera the person picked (its unique id); nil uses the system default.
     @Published var cameraID: String? = UserDefaults.standard.string(forKey: "cameraID") {
@@ -143,8 +164,13 @@ final class CameraModel: ObservableObject {
 struct CameraPreview: NSViewRepresentable {
     let session: AVCaptureSession
 
+    /// Only a picture: the mouse goes to whatever is drawn around it.
+    final class PictureView: NSView {
+        override func hitTest(_ point: NSPoint) -> NSView? { nil }
+    }
+
     func makeNSView(context: Context) -> NSView {
-        let view = NSView()
+        let view = PictureView()
         view.wantsLayer = true
         let layer = AVCaptureVideoPreviewLayer(session: session)
         layer.videoGravity = .resizeAspectFill
@@ -159,21 +185,16 @@ struct CameraPreview: NSViewRepresentable {
     func updateNSView(_ nsView: NSView, context: Context) {}
 }
 
-/// A round webcam view in a corner of the audience slide, for recorded or hybrid talks.
+/// A round webcam view on the audience slide, for recorded or hybrid talks.
 struct CameraBubble: View {
     @ObservedObject private var camera = CameraModel.shared
 
     var body: some View {
         GeometryReader { geo in
             if camera.enabled {
-                let d = geo.size.width * camera.size
-                CameraPreview(session: camera.session)
-                    .frame(width: d, height: d)
-                    .clipShape(Circle())
-                    .overlay(Circle().strokeBorder(.white, lineWidth: max(3, d * 0.02)))
-                    .shadow(color: .black.opacity(0.4), radius: 10, y: 4)
-                    .padding(geo.size.width * 0.025)
-                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: camera.corner.alignment)
+                let frame = CameraPlacement.frame(in: geo.size, size: camera.size, corner: camera.corner, spot: camera.spot)
+                CameraFace(session: camera.session, diameter: frame.width)
+                    .position(x: frame.midX, y: frame.midY)
             }
         }
         .allowsHitTesting(false)
@@ -269,45 +290,59 @@ struct SelfViewWindow: View {
             .clipShape(camera.selfViewRound ? AnyShape(Circle()) : AnyShape(RoundedRectangle(cornerRadius: 14)))
             // Drag anywhere to move; controls appear on hover.
             WindowDragArea()
-            if hovering {
-                VStack(spacing: 0) {
-                    HStack(spacing: 4) {
-                        Spacer(minLength: 0)
-                        HStack(spacing: 4) {
-                            cameraMenu
-                            SelfViewButton(symbol: camera.selfViewRound ? "rectangle" : "circle",
-                                           help: camera.selfViewRound ? "Make it a rectangle" : "Make it a circle", hint: $hint) {
-                                camera.selfViewRound.toggle()
-                            }
-                            SelfViewButton(symbol: "web.camera", help: "Move it just under the camera", hint: $hint) { SelfViewWindowRef.placeUnderCamera() }
-                            SelfViewButton(symbol: "sun.max", help: "Light and effects: Edge Light, Studio Light, Portrait", hint: $hint) { CameraModel.showVideoEffects() }
-                            SelfViewButton(symbol: "xmark", help: "Close the self view", hint: $hint) { SelfViewWindowRef.close() }
-                        }
-                        .padding(3)
-                        .background(Capsule().fill(.black.opacity(0.78)))
-                        .overlay(Capsule().strokeBorder(.white.opacity(0.25), lineWidth: 1))
-                        .shadow(color: .black.opacity(0.5), radius: 4, y: 1)
-                    }
-                    Spacer(minLength: 0)
-                    Label(hint ?? "Only you see this", systemImage: hint == nil ? "eye.slash" : "info.circle")
-                        .font(.system(size: 10, weight: .semibold))
-                        .lineLimit(2)
-                        .multilineTextAlignment(.center)
-                        .padding(.horizontal, 8).padding(.vertical, 3)
-                        .background(Capsule().fill(.black.opacity(0.78)))
-                        .overlay(Capsule().strokeBorder(.white.opacity(0.25), lineWidth: 1))
-                        .foregroundStyle(.white)
-                }
-                .padding(6)
-            }
+            if hovering { controls }
         }
         .contentShape(Rectangle())
         .onHover { hovering = $0; if !$0 { hint = nil } }
         .background(SelfViewConfigurator())
-        .frame(minWidth: 160, minHeight: 120)
+        .frame(minWidth: 192, minHeight: 144)  // the hover controls fit in one row
         .ignoresSafeArea()
         .onAppear { camera.selfViewOpen = true }
         .onDisappear { camera.selfViewOpen = false }
+    }
+
+    /// Shown while the pointer is over the self view.
+    var controls: some View {
+        VStack(spacing: 0) {
+            HStack(spacing: 4) {
+                Spacer(minLength: 0)
+                HStack(spacing: 4) {
+                    cameraMenu
+                    audienceMenu
+                    SelfViewButton(symbol: camera.selfViewRound ? "rectangle" : "circle",
+                                   help: camera.selfViewRound ? "Make it a rectangle" : "Make it a circle", hint: $hint) {
+                        camera.selfViewRound.toggle()
+                    }
+                    SelfViewButton(symbol: "web.camera", help: "Move it just under the camera", hint: $hint) { SelfViewWindowRef.placeUnderCamera() }
+                    SelfViewButton(symbol: "sun.max", help: "Light and effects: Edge Light, Studio Light, Portrait", hint: $hint) { CameraModel.showVideoEffects() }
+                    SelfViewButton(symbol: "xmark", help: "Close the self view", hint: $hint) { SelfViewWindowRef.close() }
+                }
+                .padding(3)
+                .background(Capsule().fill(.black.opacity(0.78)))
+                .overlay(Capsule().strokeBorder(.white.opacity(0.25), lineWidth: 1))
+                .shadow(color: .black.opacity(0.5), radius: 4, y: 1)
+            }
+            Spacer(minLength: 0)
+            Label(hint ?? "Only you see this", systemImage: hint == nil ? "eye.slash" : "info.circle")
+                .font(.system(size: 10, weight: .semibold))
+                .lineLimit(2)
+                .multilineTextAlignment(.center)
+                .padding(.horizontal, 8).padding(.vertical, 3)
+                .background(Capsule().fill(.black.opacity(0.78)))
+                .overlay(Capsule().strokeBorder(.white.opacity(0.25), lineWidth: 1))
+                .foregroundStyle(.white)
+        }
+        .padding(6)
+    }
+
+    private var audienceMenu: some View {
+        Menu { CameraBubbleMenu(camera: camera) } label: {
+            SelfViewIcon(symbol: camera.enabled ? "person.crop.circle.fill" : "person.crop.circle")
+        }
+        .menuStyle(.button).buttonStyle(.plain).menuIndicator(.hidden).fixedSize()
+        .onHover { hint = $0 ? "What the audience sees: show your camera, its corner and size" : nil }
+        .help("Your camera on the slides: show it, move it, resize it")
+        .accessibilityLabel("Your camera on the slides")
     }
 
     private var cameraMenu: some View {

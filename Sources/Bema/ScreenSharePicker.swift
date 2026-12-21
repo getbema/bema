@@ -291,6 +291,7 @@ struct LiveColumn: View {
         VStack(alignment: .leading, spacing: 14) {
             HStack {
                 CapsLabel(model.phase == .presenting ? "On screen" : "Preview", color: model.phase == .presenting ? Theme.accent : Theme.muted)
+                if let source = model.share { PreviewControlToggle(source: source, allowed: model.accessibilityGranted) }
                 Spacer()
                 Text(hint).font(.system(size: 12)).foregroundStyle(Theme.muted).lineLimit(1)
             }
@@ -301,6 +302,8 @@ struct LiveColumn: View {
                 case .hoverOnly: PointerHoverInput()
                 case .full: AnnotationInput()
                 }
+                PreviewControl(capture: capture)
+                CameraBubbleOnPreview()
             }
             .aspectRatio(model.slideAspect, contentMode: .fit)
             .clipShape(RoundedRectangle(cornerRadius: 10))

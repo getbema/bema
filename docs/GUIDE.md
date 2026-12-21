@@ -39,6 +39,7 @@ Open a `.key` file (Finder → Open With → Bema, drag it in, ⌘O, or ⌃⌥P 
 - **Present a screen or window (no deck):** **Choose…** on the welcome screen, **File → Present a Screen or Window…** (⇧⌘O) or the menu on the name in the top bar. Pick a display or a window; the live picture appears where the slides usually are, and the pointer tools, magnifier, stamps, reactions, black screen, camera, captions, polls, timer and prompter work on it. Then **Start presenting** (⌘↩).
   - **A whole display:** people see the display itself with Bema's layer over it. On a call, share that whole display in Teams, Zoom or Meet. Bema moves to another display if it's on this one and there is another.
   - **A window:** people see a live copy with your drawings on it, either **in a window to share** (on a call, share the window named *Bema · …*, not the original) or **full screen on** another display for a projector or TV. Keep working in the original window, and keep it open: if it's minimised or on another Space, the picture stops on its last frame. If it's closed, the show ends.
+  - **Use it from the picture:** with the plain pointer, click, double-click, right-click, drag or scroll on the live picture and it happens on the shared screen, so you can stay on your own display. Your pointer goes over while the button is down and comes back when you let go. After a click, typing goes to the app you clicked; click Bema outside the picture to use its keys again. **Clicks go through** above the picture turns this off. It needs Accessibility, and a shared window must not be covered where you click.
   - **Notes:** type or paste them in the notes panel. They're remembered on this Mac, per app for windows and once for displays, and the prompter follows them.
   - Sound isn't shared: turn on your call app's own sound sharing if you need it. The phone remote has the timer, notes and prompter, but no picture of the screen.
   - macOS asks once for **Screen Recording** permission, then to reopen Bema. The picture stays on the Mac and is never saved. It runs from when you choose a source until you close it.
@@ -87,11 +88,15 @@ A dark "backstage" theme that's easy on the eyes in a dim room, with one amber a
 - **Live poll:** type a question and answers, then show it on the audience screen. People scan its QR code to vote (one vote per phone, changeable), and live results appear over the slide.
 - Phones must be on the same network. Some office or guest Wi-Fi networks block phone-to-laptop traffic.
 
-**Self view:** a small mirror of your camera that only you see: it floats above the slideshow and your call app and is excluded from screen sharing, recordings and screenshots. Open it from Stage tools, **Slideshow → Self View** (⌥⌘V), the menu bar or `bema://selfview`. Drag to move, resize from the edges. Hover for its controls: the **camera** menu (switch between the built-in camera, an external webcam or your iPhone), round or rectangle, **move under the camera**, **light and effects** (the sun) and close; in circle mode the controls sit over the corners so none are cut off; pointing at a control says what it does at the bottom of the view. The same toolbar button, menu item and ⌥⌘V open and close it. Closing it turns the camera off unless the camera bubble is on. Stage tools has the same camera choice, which the camera bubble uses too; if the chosen camera is disconnected, Bema uses the system default.
+**Self view:** a small mirror of your camera that only you see: it floats above the slideshow and your call app and is excluded from screen sharing, recordings and screenshots. Open it from Stage tools, **Slideshow → Self View** (⌥⌘V), the menu bar or `bema://selfview`. Drag to move, resize from the edges. Hover for its controls: the **camera** menu (switch between the built-in camera, an external webcam or your iPhone), **your camera on the slides** (show it, its corner and size), round or rectangle, **move under the camera**, **light and effects** (the sun) and close; in circle mode the controls sit over the corners so none are cut off; pointing at a control says what it does at the bottom of the view. The same toolbar button, menu item and ⌥⌘V open and close it. Closing it turns the camera off unless the camera bubble is on. Stage tools has the same camera choice, which the camera bubble uses too; if the chosen camera is disconnected, Bema uses the system default.
 
 **Video effects:** macOS adds its own camera effects (Edge Light, Portrait, Studio Light, reactions) to any app using the camera, Bema included. Bema can't switch them itself, so **Light** in the top bar (while the camera is on), the self view's hover controls and Stage tools open macOS's Video Effects menu, where you turn them on or off.
 
-**Camera bubble:** a round, mirrored webcam view in a corner of the audience slide, for recorded or hybrid talks.
+**Camera bubble:** a round, mirrored webcam view on the audience slide, for recorded or hybrid talks. Turn it on with **On slides** in the top bar. It shows on your slide preview (or live picture) exactly where the audience sees it, before and during the show:
+- **Drag** it anywhere; close to a corner it snaps in.
+- **Pull the orange handle** to resize it. Only you see the handle.
+- **Right-click** it for the corners, four sizes and turning it off. The self view has the same menu among its hover controls (the person in a circle), and Stage tools has the position and size too.
+- While a pointer tool (laser, pen and so on) is on, the bubble leaves the mouse to the tool. Go back to the pointer to move it.
 
 **Themes and menu bar:** View → Theme: *Backstage* (dark), *Daylight* (bright rooms) or *High contrast*. A small Bema in the menu bar shows the deck, timer, pace and the main controls.
 
@@ -133,7 +138,7 @@ Covers speech-to-script matching (English, Hebrew, misheard and skipped words), 
 - **Microphone and Speech Recognition:** asked the first time anything listens (Voice prompter, speech coach, captions, voice commands).
 - **Camera:** asked the first time you turn on the camera bubble.
 - **Incoming connections / Local Network:** macOS may ask the first time you turn on the phone remote or a poll.
-- **Accessibility:** asked the first time you present on a second display. It lets Bema switch PowerPoint's slideshow window to true full screen on that display. Without it, the slides still show, but with a title bar.
+- **Accessibility:** asked the first time you present on a second display. It lets Bema switch PowerPoint's slideshow window to true full screen on that display. Without it, the slides still show, but with a title bar. Clicking a shared screen through its live picture needs it too.
 
 `build_app.sh` signs with your Developer ID or Apple Development certificate when one is installed, so these permissions stick across rebuilds. With an ad-hoc signature, macOS forgets them after each rebuild. If Bema is listed under Accessibility but the full-screen hint still shows, that entry belongs to an older build: remove it with **–** and allow it again.
 
@@ -154,6 +159,7 @@ If **Present with Bema** doesn't show up when you right-click, turn it on in **S
 | System-wide shortcut | `Sources/Bema/HotKey.swift` |
 | Pointer effects, stamps, ripples, reactions | `Sources/Bema/Annotations.swift` |
 | What's drawn on the audience screen (camera bubble, poll, captions) | `Sources/Bema/AudienceLayer.swift` |
+| Where the camera bubble sits, moving and resizing it on the preview | `Sources/Bema/CameraPlacement.swift` |
 | Shared microphone and speech recognition | `Sources/Bema/Speech.swift` |
 | Pace, budgets, cues, rehearsal reports | `Sources/Bema/Coach.swift` |
 | Voice commands, captions, note cues | `Sources/Bema/Voice.swift` |

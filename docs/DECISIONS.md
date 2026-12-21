@@ -4,6 +4,14 @@ Choices made while building Bema, with the reason, so they are not re-argued or 
 
 ## 2026-12-21
 
+- **Clicks on the live picture are taken before they reach Bema.** A click Bema received would bring it forward, which closes menus and drop-downs open on the shared screen, so nothing in a menu could be chosen from the picture. An event tap passes the click on instead. It listens only while the pointer is over the picture, and only to buttons and scrolling, so typing is never seen and other clicks aren't slowed.
+- **The pointer really goes to the shared screen and comes back.** macOS can send a click to an app without moving the pointer, but many apps, browsers among them, ignore those. Moving it also makes drags real ones.
+- **Clicking through is on by default.** It's what people expect from a live picture. It's off while a pointer tool is on, and a button above the picture turns it off for someone worried about a stray click.
+- **Bema never clicks its own windows this way.** If Bema covers the spot on the shared screen, it says so instead.
+
+- **The camera is moved on the slide preview, not from a control panel.** Its place matters because of what's on the slide, so it's set where both can be seen. The self view got a menu rather than dragging, because dragging there moves the self view itself.
+- **The bubble gives way to pointer tools.** With a pen or laser on, a drag across the bubble should draw, not move the camera.
+
 - **A shared window gets its own audience window; a shared display doesn't.** A call that shares one app's window sees only that window, so an overlay above it would be missing from the call. Showing the live picture and Bema's layer in one window carries both. A display is shared whole, overlay included, so copying it would only add delay.
 - **This is the one thing Bema re-renders for the audience.** The rule that Bema never re-renders slides still holds: decks are still shown by PowerPoint and Keynote.
 - **Bema's own picker, not macOS's sharing picker.** The system picker needs no Screen Recording permission, but Bema has to know which display or window was picked (to place its layer, follow resizing and closing) and to leave its own windows out of the preview, on macOS 14 too.

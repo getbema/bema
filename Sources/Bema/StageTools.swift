@@ -100,10 +100,13 @@ struct StageToolsPanel: View {
                     .help("The camera for the self view and the bubble on the slides")
                     Toggle("Show my camera on the slides (the audience sees this)", isOn: $camera.enabled)
                     if camera.enabled {
-                        Picker("Corner", selection: $camera.corner) {
-                            ForEach(CameraModel.Corner.allCases) { Text($0.label).tag($0) }
+                        Picker("Position", selection: $camera.cornerChoice) {
+                            if camera.cornerChoice == nil { Text("Where you dragged it").tag(CameraModel.Corner?.none) }
+                            ForEach(CameraModel.Corner.allCases) { Text($0.label).tag(Optional($0)) }
                         }
-                        Slider(value: $camera.size, in: 0.12...0.35) { Text("Size") }
+                        Slider(value: $camera.size, in: CameraPlacement.sizes) { Text("Size") }
+                        Text("You can also drag it on your slide preview, and pull its handle to resize it.")
+                            .font(.system(size: 11)).foregroundStyle(Theme.dim).fixedSize(horizontal: false, vertical: true)
                     }
                     if let error = camera.error { Text(error).font(.system(size: 12)).foregroundStyle(Theme.warnStrong) }
                 }

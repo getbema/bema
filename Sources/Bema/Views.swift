@@ -1048,6 +1048,7 @@ struct SlideImage: View {
                     case .hoverOnly: PointerHoverInput()
                     case .full: AnnotationInput()
                     }
+                    CameraBubbleOnPreview()
                 }
             }
             .frame(width: size.width, height: size.height)

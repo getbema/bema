@@ -6,6 +6,16 @@ Each entry says what changed and, where it applies, what was **not verified**.
 
 ## 2026-12-21
 
+### Use the shared screen by clicking its picture
+- While you present a screen or window, clicking, double-clicking, right-clicking, dragging and scrolling on the live picture does the same on the shared screen, so you don't have to take the pointer over there. The pointer goes to the shared screen while the button is down and comes back on release. It works with the plain pointer; pointer tools and the camera bubble keep their own use of the mouse. **Clicks go through** above the picture turns it off.
+- Needs the Accessibility permission Bema already uses for full screen; without it the button says **Allow clicks…**. Bema looks at mouse buttons and scrolling only while the pointer is over the picture, and never at the keyboard.
+- Checked: tests that run whole clicks, double-clicks, right-clicks, drags and scrolling with made-up displays, that Bema's own windows are never clicked, that a button is never left held, and that the camera bubble keeps its mouse; a render of the button; and a live check (`BEMA_LIVE_MOUSE=1 swift test --filter PreviewControlLive`, which moves the pointer) that a click, drag and scroll go through macOS from one test window to the matching spot in another, and the pointer comes back. Not verified: clicking other apps on a second display in a real show, menus there, and a hand-held mouse or trackpad.
+
+### Move and resize your camera on the slide while you present
+- The camera bubble the audience sees now shows on your slide preview (or live picture) too: drag it anywhere (it snaps into corners), pull its handle to resize it, or right-click it for corners, sizes and turning it off. Before, it could only be set in Stage tools, without seeing it. It can also be larger: up to half the slide's width.
+- The self view's hover controls have the same menu. The self view's smallest size is a little larger so its controls fit.
+- Checked: tests for where the bubble goes and stays, and mouse events sent to the real view: dragging, snapping, resizing, and leaving the mouse alone while a pointer tool is on; renders of the bubble and the self view's controls. Not verified: with a live camera in a real show, the right-click menu, and the self view's new menu.
+
 ### Quit & Reopen works after allowing Screen Recording (Bema 0.1.24)
 - macOS's **Quit & Reopen** did nothing after Screen Recording was allowed for Bema, because macOS won't quit an app while a sheet is open, and the picker is one. The picker now lets Bema quit. It also checks the permission again when you come back from System Settings, without **Check again**.
 - Checked: a test that the picker's sheet allows quitting, and a small separate app that ignored a quit request with a sheet open and quit with this setting. Not verified: the whole permission request in Bema.

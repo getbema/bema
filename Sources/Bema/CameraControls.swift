@@ -17,7 +17,7 @@ struct CameraControls: View {
                             label: "On slides", on: camera.enabled)
             }
             .buttonStyle(.plain)
-            .help(camera.enabled ? "Remove your camera from the slides" : "Show your camera in a bubble on the slides the audience sees")
+            .help(camera.enabled ? "Remove your camera from the slides. To move or resize it, drag it on your slide preview" : "Show your camera in a bubble on the slides the audience sees")
             if camera.selfViewOpen || camera.enabled {
                 Button { CameraModel.showVideoEffects() } label: {
                     LabeledIcon(symbol: "sun.max", label: "Light", on: false)

@@ -34,6 +34,7 @@ Windowed shows are used so the app's own presenter view never appears and never 
 
 - **A display** isn't copied: the audience overlay covers it, and the stream (which leaves out Bema's own windows) is only the presenter's preview.
 - **A window** is drawn live in `StageWindow` with `AudienceLayer` in the same window, so a call sharing the stage gets the drawings too. The separate overlay stays hidden.
+- **Clicks on the live picture** (`PreviewControl.swift`): an event tap, on only while the pointer is over the picture, swallows the press and posts it at the matching spot on the source. The release is posted there too, then the pointer returns. `PreviewClicks` holds the rules, apart from macOS.
 
 ## Main pieces
 
