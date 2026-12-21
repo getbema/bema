@@ -21,6 +21,7 @@ PowerPoint for Mac locks its presenter view to full screen: you can't resize it,
 - **A prompter that follows your voice.** Your notes become a script that scrolls as you speak, using Apple's speech recognition on your Mac. It keeps up when you skip a sentence or ad-lib, and works in English and Hebrew. No deck? Paste any text into the detached prompter and it works the same.
 - **Hidden from screen sharing.** Detach the prompter, put it right under your camera, and it stays out of Zoom, Teams and Meet screen shares.
 - **Point, spotlight, draw.** A laser pointer, spotlight, magnifier, pen, highlighter and stamps, drawn over the slide the audience sees.
+- **Present a screen or window.** No deck needed: a browser, a demo or a whole display, with the same pointer tools, notes, prompter and timer, on a call or a projector.
 - **Coach and rehearse.** Pace against a time budget for each slide, words per minute, filler words, and a report after a rehearsal.
 - **Speaker notes for slides that have none.** Written on your Mac by Apple Intelligence or a local model (Ollama, LM Studio), with your Claude or OpenAI API key, or by Claude Desktop with your subscription. They stay drafts in Bema until you save them into the deck.
 - **Phone remote and live polls.** Scan a QR code to drive the show from your phone, or let the audience vote from theirs, over your Wi-Fi.

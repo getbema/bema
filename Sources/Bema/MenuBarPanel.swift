@@ -13,7 +13,7 @@ struct MenuBarPanel: View {
             HStack(spacing: 10) {
                 BemaMark(size: 22)
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(model.deckURL == nil ? "No deck open" : model.deckName).font(.system(size: 13, weight: .semibold)).lineLimit(1)
+                    Text(model.hasContent ? model.deckName : "No deck open").font(.system(size: 13, weight: .semibold)).lineLimit(1)
                     Text(status).font(.system(size: 11)).foregroundStyle(Theme.muted)
                 }
                 Spacer()
@@ -36,11 +36,11 @@ struct MenuBarPanel: View {
                         }
                     }
                 }
-                HStack(spacing: 8) {
+                if model.share == nil { HStack(spacing: 8) {
                     Button { model.previous() } label: { Image(systemName: "chevron.left") }.buttonStyle(IconButtonStyle())
                     Text("\(model.visiblePosition) / \(model.visibleCount)").font(Theme.numeral(15, .medium)).frame(maxWidth: .infinity)
                     Button { model.next() } label: { Image(systemName: "chevron.right") }.buttonStyle(IconButtonStyle(filled: true))
-                }
+                } }
                 HStack(spacing: 8) {
                     if model.phase == .presenting {
                         Button("End show") { model.endShowButton() }.buttonStyle(PillButtonStyle(kind: .danger, height: 30))
@@ -51,7 +51,7 @@ struct MenuBarPanel: View {
                         Button("Back to slides") { model.backToSlides() }.buttonStyle(PillButtonStyle(kind: .accent, height: 30))
                         Button("End show") { model.endShowButton() }.buttonStyle(PillButtonStyle(kind: .danger, height: 30))
                     } else {
-                        Button("Start slideshow") { model.requestStart() }.buttonStyle(PillButtonStyle(kind: .accent, height: 30))
+                        Button(model.share == nil ? "Start slideshow" : "Start presenting") { model.requestStart() }.buttonStyle(PillButtonStyle(kind: .accent, height: 30))
                             .disabled(!model.canStart)
                     }
                     Button(prompter.running ? "Pause prompter" : "Prompter") { prompter.toggle() }
@@ -116,7 +116,7 @@ struct MenuBarPanel: View {
 
     private var status: String {
         switch model.phase {
-        case .presenting: return "Slides on \(model.presentingOn)"
+        case .presenting: return "\(model.share == nil ? "Slides" : "Shown") on \(model.presentingOn)"
         case .ready: return "Ready to present"
         case .loading(let m): return m
         case .failed: return "Couldn't open the deck"

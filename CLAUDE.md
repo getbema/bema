@@ -21,7 +21,8 @@ python3 -I Scripts/privacy_check.py tree     # scan everything tracked for perso
 
 ## Hard rules
 
-- The presentation app renders what the audience sees; Bema never re-renders slides for them.
+- The presentation app renders what the audience sees; Bema never re-renders slides for them. (A shared window, which has no slides, is shown live in Bema's own audience window.)
+- The screen is captured only after the person picks a display or window to present, until they close it: no sound, never saved, never sent to the phone remote or a notes writer.
 - Nothing leaves the Mac unless the person turned it on: no analytics, no accounts, no dependencies that phone home. The one exception, chosen by the maintainer: Sparkle's update check, once a day to https://getbema.dev/appcast.xml (only the app's version), on by default and off from the Bema menu, never in development builds (`Scripts/build_app.sh` removes the feed) or tests; an update installs only with a valid EdDSA signature (`SUPublicEDKey`, key account `bema`). Speech is on-device when the language supports it, and Bema says when it isn't. The local web server (phone remote, polls) runs only while one is on, under random secret paths. Notes writing sends a slide only to the writer the person chose, when they ask; the MCP socket for Claude Desktop exists only while "Let Claude read and write notes" is on, and is owner-only.
 - Never write audio to disk. Transcripts are kept only as the last few caption words; talk reports hold timings and counts only.
 - The microphone opens only for a listening feature that is on (`SpeechHub` consumers) and closes when none needs it. Don't touch `AVAudioEngine.inputNode` before then: creating it can trigger the microphone prompt.

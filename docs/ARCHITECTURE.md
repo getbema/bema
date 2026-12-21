@@ -28,6 +28,13 @@ PowerPoint or Keynote keeps running the slideshow, so everything the audience se
 
 Windowed shows are used so the app's own presenter view never appears and never covers Bema. All AppleScript runs on one serial queue per app (`ScriptRunner`), because `NSAppleScript` must stay on one thread.
 
+## Presenting a screen or window
+
+`ScreenShareController` (`ScreenShare.swift`) is a third `SlideshowController`: a show with one slide whose notes are typed in Bema, so the timer, prompter, coach, voice and remote need no special case. `PresenterModel.share` says what's shared (`deckURL` is nil). `ShareCapture` runs one ScreenCaptureKit stream, without sound, and hands each frame's surface to the views that show it.
+
+- **A display** isn't copied: the audience overlay covers it, and the stream (which leaves out Bema's own windows) is only the presenter's preview.
+- **A window** is drawn live in `StageWindow` with `AudienceLayer` in the same window, so a call sharing the stage gets the drawings too. The separate overlay stays hidden.
+
 ## Main pieces
 
 | File | What it does |

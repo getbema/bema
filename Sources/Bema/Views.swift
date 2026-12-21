@@ -39,7 +39,10 @@ struct RootView: View {
         .foregroundStyle(Theme.text)
         .preferredColorScheme(Theme.colorScheme)
         .tint(Theme.accent)
-        .navigationTitle(model.deckURL == nil ? "Bema" : model.deckName)
+        .navigationTitle(model.hasContent ? model.deckName : "Bema")
+        .sheet(isPresented: $model.sharePickerOpen) {
+            ScreenSharePicker().environmentObject(model).preferredColorScheme(Theme.colorScheme)
+        }
         .sheet(isPresented: $model.displayChooserOpen) { DisplayChooserSheet().environmentObject(model) }
         .sheet(isPresented: $model.noteWriterSettingsOpen) { NoteWriterSettingsView().environmentObject(model) }
         .background(WindowStyler(hideFromSharing: hidePresenterFromSharing, theme: themeName))
@@ -166,6 +169,8 @@ struct WelcomeView: View {
                     .background(RoundedRectangle(cornerRadius: 18).fill(dropTargeted ? Theme.accent.opacity(0.08) : Theme.bar))
                     .overlay(RoundedRectangle(cornerRadius: 18)
                         .strokeBorder(dropTargeted ? Theme.accent : Color(hex: 0x353B47), style: StrokeStyle(lineWidth: 2, dash: [8, 6])))
+
+                    PresentScreenCard()
 
                     QuickPromptCard()
 
@@ -431,15 +436,19 @@ struct PresenterView: View {
                 NoticeBar(text: notice)
             }
             HSplitView {
-                SlidesColumn()
+                Group {
+                    if let share = model.shareController { LiveColumn(capture: share.capture) } else { SlidesColumn() }
+                }
                     .frame(minWidth: 320, idealWidth: 640, maxWidth: .infinity, maxHeight: .infinity)
                 NotesPanel()
                     .padding(.vertical, 20).padding(.trailing, 20).padding(.leading, 4)
                     .frame(minWidth: 300, idealWidth: 520, maxWidth: .infinity, maxHeight: .infinity)
             }
             .background(Theme.ground)
-            Filmstrip()
-                .frame(height: 118)
+            if model.share == nil {
+                Filmstrip()
+                    .frame(height: 118)
+            }
         }
         .sheet(isPresented: $coach.showingReport) {
             if let report = coach.lastReport {
@@ -501,7 +510,7 @@ struct TopBar: View {
         HStack(spacing: 9) {
             ShowControl()
             Rectangle().fill(Theme.border).frame(width: 1, height: 30)
-            Transport()
+            if model.share == nil { Transport() }
             PointerToolGroup()
             BlackScreenButton()
             Spacer(minLength: 8)
@@ -524,12 +533,15 @@ struct ShowControl: View {
                 }
                 .buttonStyle(PillButtonStyle(kind: .danger))
                 .help("End the slideshow (Esc)")
-                Button { model.stepOut() } label: {
-                    Image(systemName: "macwindow.on.rectangle")
+                // A shared display already shows whatever is on it.
+                if model.share?.isDisplay != true {
+                    Button { model.stepOut() } label: {
+                        Image(systemName: "macwindow.on.rectangle")
+                    }
+                    .buttonStyle(IconButtonStyle())
+                    .accessibilityLabel("Show something else")
+                    .help("Take the \(model.share == nil ? "slides" : "shared window") off the audience display so a browser or app there is what you share. The timer keeps running (⇧⌘S)")
                 }
-                .buttonStyle(IconButtonStyle())
-                .accessibilityLabel("Show something else")
-                .help("Take the slides off the audience display so a browser or app there is what you share. The timer keeps running (⇧⌘S)")
             } else if model.steppedOut {
                 Button { model.backToSlides() } label: {
                     Label("Resume", systemImage: "play.fill").fixedSize()
@@ -544,11 +556,11 @@ struct ShowControl: View {
                 .help("End the talk and stop the timer (Esc)")
             } else {
                 Button { model.requestStart() } label: {
-                    Label("Start slideshow", systemImage: "play.fill").fixedSize()
+                    Label(model.share == nil ? "Start slideshow" : "Start presenting", systemImage: "play.fill").fixedSize()
                 }
                 .buttonStyle(PillButtonStyle(kind: .accent))
                 .disabled(!model.canStart)
-                .help("Start the slideshow on the audience display (⌘↩)")
+                .help("Start \(model.share == nil ? "the slideshow on the audience display" : "presenting \(model.deckName)") (⌘↩)")
             }
 
             VStack(alignment: .leading, spacing: 3) {
@@ -578,11 +590,17 @@ struct ShowControl: View {
                     }
                 }
                 if model.phase == .presenting {
-                    Text("Slides on \(model.presentingOn) · \(model.audienceFullScreen ? "full screen" : "in a window")")
+                    Text("\(model.share == nil ? "Slides on" : "Shown on") \(model.presentingOn) · \(model.audienceFullScreen ? "full screen" : "in a window")")
                         .font(.system(size: 12)).foregroundStyle(Theme.muted).lineLimit(1)
                 } else if model.steppedOut {
                     Text("Stepped out")
                         .font(.system(size: 12)).foregroundStyle(Theme.muted).lineLimit(1)
+                } else if let share = model.share {
+                    if share.isDisplay {
+                        Text("Whole display").font(.system(size: 12)).foregroundStyle(Theme.muted)
+                    } else {
+                        ShareDestinationMenu()
+                    }
                 } else {
                     AudienceDisplayPicker(style: .inline)
                 }
@@ -610,7 +628,8 @@ struct DeckMenu: View {
                 Divider()
             }
             Button("Open Presentation…") { model.openPanel() }
-            Button("Close Presentation") { model.closeDeck() }
+            Button("Present a Screen or Window…") { model.sharePickerOpen = true }
+            Button(model.share != nil ? "Stop Using This Screen" : "Close Presentation") { model.closeDeck() }
         } label: {
             HStack(spacing: 5) {
                 Text(model.deckName).font(.system(size: 14, weight: .semibold)).lineLimit(1)
@@ -1068,8 +1087,10 @@ struct NotesPanel: View {
                 Spacer()
                 if tab == "notes" {
                 HStack(spacing: 6) {
-                    NoteWriterMenu()
-                        .padding(.trailing, 4)
+                    if model.share == nil {
+                        NoteWriterMenu()
+                            .padding(.trailing, 4)
+                    }
                     Button("A−") { fontSize = max(fontSize - 2, NotesFont.range.lowerBound) }
                         .buttonStyle(IconButtonStyle(tint: Theme.textSoft, size: 32))
                         .help("Smaller notes (⌘−)")
@@ -1090,7 +1111,9 @@ struct NotesPanel: View {
             ScrollViewReader { proxy in
                 ScrollView {
                     VStack(alignment: .leading, spacing: 14) {
-                        if let slide = model.currentSlide {
+                        if let share = model.share {
+                            ShareNotesView(source: share, fontSize: fontSize).id(share)
+                        } else if let slide = model.currentSlide {
                             HStack(alignment: .top) {
                                 VStack(alignment: .leading, spacing: 4) {
                                     CapsLabel("Slide \(slide.id)")

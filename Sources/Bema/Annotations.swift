@@ -273,7 +273,7 @@ struct AnnotationCanvas: View {
         var shadow = ctx
         shadow.addFilter(.shadow(color: .black.opacity(0.45), radius: 12, y: 6))
         shadow.fill(lens, with: .color(.white))
-        if let image = model.image(for: model.current, width: size.width * zoom) {
+        if let image = model.magnifierImage(width: size.width * zoom) {
             ctx.drawLayer { layer in
                 layer.clip(to: lens)
                 let rect = CGRect(x: c.x - p.x * size.width * zoom, y: c.y - p.y * size.height * zoom,

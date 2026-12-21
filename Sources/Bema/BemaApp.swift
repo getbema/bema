@@ -55,6 +55,9 @@ struct BemaApp: App {
             CommandGroup(replacing: .newItem) {
                 Button("Open Presentation…") { model.openPanel() }
                     .keyboardShortcut("o")
+                Button("Present a Screen or Window…") { model.showPresenterWindow(); model.sharePickerOpen = true }
+                    .keyboardShortcut("o", modifiers: [.command, .shift])
+                    .disabled(model.phase == .presenting || model.steppedOut)
                 Button("Present Deck Open in PowerPoint or Keynote") { model.presentOpenDeck() }
                     .keyboardShortcut("p", modifiers: [.command, .shift])
                 Divider()
@@ -69,7 +72,7 @@ struct BemaApp: App {
                 Divider()
                 Button("Close Presentation") { model.closeDeck() }
                     .keyboardShortcut("w", modifiers: [.command, .shift])
-                    .disabled(model.deckURL == nil)
+                    .disabled(!model.hasContent)
             }
             CommandMenu("Slideshow") {
                 Button("Start Slideshow…") { model.requestStart() }
@@ -149,7 +152,7 @@ struct BemaApp: App {
                 Toggle("Open Bema at Login", isOn: Binding(get: { loginItem.enabled }, set: { loginItem.set($0) }))
                 Divider()
                 Button("Write Notes for This Slide") { model.writeNotesForCurrentSlide() }
-                    .disabled(model.slides.isEmpty || model.noteWriting != nil)
+                    .disabled(model.slides.isEmpty || model.share != nil || model.noteWriting != nil)
                 Button("Write Notes for Slides Without Notes") { model.writeNotesForAllSlides() }
                     .disabled(model.slidesNeedingNotes.isEmpty || model.noteWriting != nil)
                 Button("Save Draft Notes to Deck") { model.saveDraftsToDeck() }

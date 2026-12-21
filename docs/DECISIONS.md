@@ -2,6 +2,14 @@
 
 Choices made while building Bema, with the reason, so they are not re-argued or quietly undone. Newest first. Add one whenever a choice is made that the code alone would not explain.
 
+## 2026-12-21
+
+- **A shared window gets its own audience window; a shared display doesn't.** A call that shares one app's window sees only that window, so an overlay above it would be missing from the call. Showing the live picture and Bema's layer in one window carries both. A display is shared whole, overlay included, so copying it would only add delay.
+- **This is the one thing Bema re-renders for the audience.** The rule that Bema never re-renders slides still holds: decks are still shown by PowerPoint and Keynote.
+- **Bema's own picker, not macOS's sharing picker.** The system picker needs no Screen Recording permission, but Bema has to know which display or window was picked (to place its layer, follow resizing and closing) and to leave its own windows out of the preview, on macOS 14 too.
+- **Notes are kept per app, not per window.** Window titles change with every page or file, so notes tied to a title would be lost by the next talk.
+- **The live picture isn't offered to the phone remote or Claude Desktop.** Both are given slides the person prepared; a live screen can show anything.
+
 ## 2026-12-01
 
 - **Picking Bema's own display for the slides moves Bema, not the slides.** The person chose where the audience looks; that choice wins, as in PowerPoint's Swap Displays. Bema doesn't move back after the show: windows jumping on their own is more surprising than staying where the talk left them, and the next show on the same display needs no move.

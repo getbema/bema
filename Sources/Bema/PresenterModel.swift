@@ -30,6 +30,18 @@ final class PresenterModel: ObservableObject {
         }
     }
     @Published internal(set) var deckURL: URL?   // settable inside the module for tests
+    /// The display or window presented instead of a deck, and what runs it. Nil with a deck.
+    @Published private(set) var share: ShareSource?
+    var shareController: ScreenShareController? { app as? ScreenShareController }
+    /// "Present a screen or window".
+    @Published var sharePickerOpen = false
+    /// A shared window goes full screen on the audience display (with two or more), or in a window to share.
+    @Published var shareFullScreen: Bool = UserDefaults.standard.bool(forKey: "shareFullScreen") {
+        didSet { UserDefaults.standard.set(shareFullScreen, forKey: "shareFullScreen") }
+    }
+    var shareGoesFullScreen: Bool { shareFullScreen && screens.count > 1 }
+    /// Something is loaded to present: a deck, a display or a window.
+    var hasContent: Bool { deckURL != nil || share != nil }
     /// The slides with any draft notes filled in: what the notes panel, prompter and remote show.
     @Published private(set) var slides: [SlideInfo] = []
     /// The slides as the deck has them.
@@ -164,7 +176,7 @@ final class PresenterModel: ObservableObject {
         return c
     }()
 
-    var deckName: String { deckURL?.deletingPathExtension().lastPathComponent ?? "Bema" }
+    var deckName: String { share?.name ?? deckURL?.deletingPathExtension().lastPathComponent ?? "Bema" }
     var currentSlide: SlideInfo? { slides.first { $0.id == current } }
     var nextSlide: SlideInfo? { slides.first { $0.id > current && !$0.hidden } }
     var visibleCount: Int { slides.filter { !$0.hidden }.count }
@@ -198,6 +210,7 @@ final class PresenterModel: ObservableObject {
         loadGeneration += 1
         if phase == .presenting || steppedOut { await endShow() }
         pollTask?.cancel()
+        leaveShare()
         deckURL = url
         noteWritingTask?.cancel()
         drafts = [:]
@@ -362,6 +375,7 @@ final class PresenterModel: ObservableObject {
     func closeDeck() {
         Task {
             if phase == .presenting || steppedOut { await endShow() }
+            leaveShare()
             phase = .empty
             deckURL = nil
             noteWritingTask?.cancel()
@@ -371,6 +385,94 @@ final class PresenterModel: ObservableObject {
         }
     }
 
+    // MARK: - Presenting a screen or window
+
+    /// Loads a display or window to present, as a deck with one slide whose notes are typed in Bema.
+    /// The live picture starts now, so the presenter sees it before the show.
+    func share(_ source: ShareSource) {
+        Task {
+            loadGeneration += 1
+            if phase == .presenting || steppedOut { await endShow() }
+            pollTask?.cancel()
+            leaveShare()
+            noteWritingTask?.cancel()
+            deckURL = nil
+            drafts = [:]
+            pdf = nil
+            imageCache.removeAllObjects()
+            notice = nil
+            showEnded = false
+            resetTimer()
+            let controller = ScreenShareController(source: source, model: self)
+            app = controller
+            share = source
+            current = 1
+            loadShareNotes(source)
+            RemoteServer.shared.deckChanged()
+            powerPointReady = true
+            phase = .ready
+            await controller.capture.start(source)
+        }
+    }
+
+    private func loadShareNotes(_ source: ShareSource) {
+        deckSlides = [SlideInfo(id: 1, title: source.name, notes: ShareNotes.load(for: source), hidden: false)]
+        PrompterModel.shared.load(slides: slides)
+    }
+
+    func setShareNotes(_ text: String, for source: ShareSource) {
+        ShareNotes.save(text, for: source)
+        if share == source { loadShareNotes(source) }
+    }
+
+    /// Stops the live picture and forgets the shared source.
+    private func leaveShare() {
+        guard share != nil else { return }
+        shareController?.capture.stop()
+        share = nil
+        deckSlides = []
+        clearDrawings()
+        app = PowerPointController()
+    }
+
+    private func startShare(_ source: ShareSource, _ controller: ScreenShareController) {
+        Task {
+            if controller.capture.state != .live && controller.capture.state != .hidden { await controller.capture.start(source) }
+            switch controller.capture.state {
+            case .live, .hidden: break
+            case .failed(let why):
+                notice = why
+                return
+            case .gone, .idle:
+                notice = source.isDisplay ? "That display isn't connected any more. Choose another from the name in the top bar."
+                                          : "That window was closed. Choose another from the name in the top bar."
+                return
+            }
+            guard share == source, phase == .ready else { return }
+            let screen = audienceScreen()
+            let full = source.isDisplay || shareGoesFullScreen
+            if full { await movePresenterOff(screen) }
+            do {
+                showEnded = false
+                audience = .normal
+                _ = try await controller.startShow(on: screen, from: 1, fullScreen: full)
+                presentingOn = screen.localizedName
+                steppedOutAt = nil
+                audienceFullScreen = full
+                phase = .presenting
+                startTimerForShow()
+                notice = source.isDisplay && presenterWindow?.screen == screen ? Self.sameShareDisplayNotice : nil
+                showAccessibilityHelp = false
+                startPolling()
+                showPresenterWindow()
+            } catch {
+                notice = error.localizedDescription
+            }
+        }
+    }
+
+    static let sameShareDisplayNotice = "Bema is on the display you're presenting. Anyone looking at that display sees it, and some call apps may show it too: check with someone on the call, or share a single window instead."
+
     // MARK: - Slideshow
 
     var screens: [NSScreen] { NSScreen.screens }
@@ -378,6 +480,8 @@ final class PresenterModel: ObservableObject {
     /// The display the audience sees: your saved choice, otherwise a display other than the one
     /// showing this window, otherwise the main display.
     func audienceScreen() -> NSScreen {
+        // A shared display is its own audience display.
+        if case .display(let id, _) = share, let screen = screens.first(where: { $0.displayID == id }) { return screen }
         let name = AudienceDisplay.choose(saved: audienceScreenName, displays: screens.map(\.localizedName),
                                           presenter: presenterWindow?.screen?.localizedName)
         return screens.first { $0.localizedName == name } ?? screens.first ?? NSScreen.main!
@@ -385,13 +489,15 @@ final class PresenterModel: ObservableObject {
 
     /// Whether the show can be started: a deck is loaded and not already presenting. If the app lost the
     /// deck (it was closed there), starting opens it again.
-    var canStart: Bool { phase == .ready && deckURL != nil }
+    var canStart: Bool { phase == .ready && hasContent }
 
     /// Start from Bema's own button, menu or ⌘↩: asks where the slides go first when there's a choice.
     /// The phone remote and clickers start straight away on the usual display.
     func requestStart() {
         guard canStart else { return }
         if steppedOut { return backToSlides() }
+        // Where a shared screen goes was chosen with it.
+        if share != nil { return startShow() }
         if AudienceDisplay.shouldAsk(enabled: askForDisplay, displayCount: screens.count) {
             showPresenterWindow()
             displayChooserOpen = true
@@ -403,6 +509,7 @@ final class PresenterModel: ObservableObject {
     func startShow() {
         guard canStart else { return }
         displayChooserOpen = false
+        if let share, let controller = shareController { return startShare(share, controller) }
         Task {
             if !powerPointReady, let url = deckURL {
                 // The deck was closed in the app (or never opened there): open it again first.
@@ -463,7 +570,7 @@ final class PresenterModel: ObservableObject {
     func endShow() async {
         pollTask?.cancel()
         // Talking to an app that has quit would launch it again (and can hang): only ask a running app.
-        if SlideshowApps.isRunning(app.bundleID) { try? await app.endShow() }
+        if share != nil || SlideshowApps.isRunning(app.bundleID) { try? await app.endShow() }
         showStopped()
     }
 
@@ -477,7 +584,7 @@ final class PresenterModel: ObservableObject {
         let slide = current
         pollTask?.cancel()
         failedPolls = 0
-        if SlideshowApps.isRunning(app.bundleID) { try? await app.endShow() }
+        if share != nil || SlideshowApps.isRunning(app.bundleID) { try? await app.endShow() }
         phase = .ready
         tool = .none
         updateOverlay()
@@ -494,6 +601,7 @@ final class PresenterModel: ObservableObject {
 
     /// Back to the deck after the show ends, however it ended: the timer stops and Start is available again.
     private func showStopped() {
+        shareController?.hideStage()
         steppedOutAt = nil
         pollTask?.cancel()
         failedPolls = 0
@@ -517,6 +625,8 @@ final class PresenterModel: ObservableObject {
     /// a show it keeps counting: the show is still on.
     func presenterWindowClosed() {
         guard phase != .presenting else { return }
+        // Don't keep watching the screen with nothing showing it.
+        if share != nil && !steppedOut { closeDeck() }
         resetTimer()
     }
 
@@ -534,6 +644,14 @@ final class PresenterModel: ObservableObject {
     /// The deck went away in the app (closed, or the app quit) during the show.
     private func presentationClosed() {
         showStopped()
+        if let share {
+            if case .failed(let why)? = shareController?.capture.state {
+                notice = "\(why) The show has ended and the timer has stopped."
+            } else {
+                notice = "The show ended because the \(share.isDisplay ? "display was disconnected" : "window was closed"). The timer has stopped."
+            }
+            return
+        }
         powerPointReady = false
         notice = "The slideshow ended because the presentation was closed in \(app.appName). The timer has stopped. Start slideshow opens it again."
     }
@@ -556,7 +674,7 @@ final class PresenterModel: ObservableObject {
 
     private func refresh() async {
         guard phase == .presenting else { return }
-        guard SlideshowApps.isRunning(app.bundleID) else { return presentationClosed() }
+        guard share != nil || SlideshowApps.isRunning(app.bundleID) else { return presentationClosed() }
         guard let status = try? await app.status() else {
             failedPolls += 1
             if failedPolls >= 10 {
@@ -740,6 +858,8 @@ final class PresenterModel: ObservableObject {
     }
 
     private func updateOverlay() {
+        // A shared window's stage has Bema's layer inside it.
+        if let share, !share.isDisplay { return overlay.hide() }
         if phase == .presenting, audience == .normal || !app.supportsScreenStates, !showEnded, let frame = showFrame {
             overlay.show(over: slideRect(in: frame), model: self)
         } else {
@@ -817,7 +937,14 @@ final class PresenterModel: ObservableObject {
         return rep.representation(using: .png, properties: [:])
     }
 
+    /// The picture the magnifier enlarges: the slide, or the live picture of a shared screen.
+    func magnifierImage(width: CGFloat) -> NSImage? {
+        if let shareController { return shareController.capture.snapshot() }
+        return image(for: current, width: width)
+    }
+
     var slideAspect: CGFloat {
+        if let size = shareController?.capture.size { return size.width / max(size.height, 1) }
         guard let page = pdf?.page(at: 0) else { return 16.0 / 9.0 }
         let b = page.bounds(for: .cropBox)
         return b.width / max(b.height, 1)
