@@ -112,6 +112,24 @@ final class ScreenShareRenderTests: XCTestCase {
         try write(PresentScreenCard().environmentObject(model).frame(width: 640).padding().background(Theme.ground), "card")
     }
 
+    /// macOS's "Quit & Reopen" after granting Screen Recording must work with the picker open.
+    @MainActor func testPickerSheetLetsBemaQuit() async throws {
+        _ = NSApplication.shared
+        struct Host: View {
+            var body: some View {
+                Color.clear.frame(width: 300, height: 200)
+                    .sheet(isPresented: .constant(true)) { Text("Picker").frame(width: 100, height: 100).background(SheetAllowsQuit()) }
+            }
+        }
+        let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 300, height: 200), styleMask: [.titled], backing: .buffered, defer: false)
+        window.isReleasedWhenClosed = false
+        window.contentView = NSHostingView(rootView: Host())
+        window.orderFront(nil)
+        defer { window.attachedSheet.map(window.endSheet); window.orderOut(nil) }
+        for _ in 0..<200 where window.attachedSheet == nil { try await Task.sleep(for: .milliseconds(10)) }
+        XCTAssertFalse(try XCTUnwrap(window.attachedSheet).preventsApplicationTerminationWhenModal)
+    }
+
     @MainActor func testTopBarFitsWhileSharing() async throws {
         let model = PresenterModel()
         model.share(.window(id: CGWindowID.max, title: "Acme demo dashboard", app: "Browser", bundleID: "com.example.bema-tests"))

@@ -49,7 +49,11 @@ struct ScreenSharePicker: View {
         .frame(width: 720)
         .background(Theme.panel)
         .foregroundStyle(Theme.text)
+        .background(SheetAllowsQuit())
         .task { if allowed { await load() } }
+        .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
+            if !allowed { checkAgain() }  // back from System Settings
+        }
     }
 
     private var permission: some View {
@@ -61,12 +65,17 @@ struct ScreenSharePicker: View {
             HStack(spacing: 10) {
                 Button("Allow…") { ScreenRecordingAccess.request() }.buttonStyle(PillButtonStyle(kind: .accent, height: 34))
                 Button("Open settings") { ScreenRecordingAccess.openSettings() }.buttonStyle(PillButtonStyle(kind: .normal, height: 34))
-                Button("Check again") { allowed = ScreenRecordingAccess.allowed; if allowed { Task { await load() } } }
+                Button("Check again") { checkAgain() }
                     .buttonStyle(PillButtonStyle(kind: .normal, height: 34))
             }
         }
         .padding(16)
         .background(RoundedRectangle(cornerRadius: 12).fill(Theme.ground))
+    }
+
+    private func checkAgain() {
+        allowed = ScreenRecordingAccess.allowed
+        if allowed { Task { await load() } }
     }
 
     private func present(_ source: ShareSource) {
@@ -110,6 +119,19 @@ struct ScreenSharePicker: View {
             self.error = "macOS didn't list your screens: \(error.localizedDescription)"
         }
     }
+}
+
+/// macOS ignores a quit request while a sheet is open, unless the sheet allows it. Without this, the
+/// "Quit & Reopen" that macOS offers after granting Screen Recording does nothing.
+struct SheetAllowsQuit: NSViewRepresentable {
+    final class Hook: NSView {
+        override func viewDidMoveToWindow() {
+            super.viewDidMoveToWindow()
+            window?.preventsApplicationTerminationWhenModal = false
+        }
+    }
+    func makeNSView(context: Context) -> Hook { Hook() }
+    func updateNSView(_ view: Hook, context: Context) {}
 }
 
 struct ScreenShareGrid: View {

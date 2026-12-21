@@ -6,10 +6,14 @@ Each entry says what changed and, where it applies, what was **not verified**.
 
 ## 2026-12-21
 
+### Quit & Reopen works after allowing Screen Recording
+- macOS's **Quit & Reopen** did nothing after Screen Recording was allowed for Bema, because macOS won't quit an app while a sheet is open, and the picker is one. The picker now lets Bema quit. It also checks the permission again when you come back from System Settings, without **Check again**.
+- Checked: a test that the picker's sheet allows quitting, and a small separate app that ignored a quit request with a sheet open and quit with this setting. Not verified: the whole permission request in Bema.
+
 ### Present a screen or window, not only a deck (Bema 0.1.23)
 - **Present a Screen or Window…** (welcome screen, File menu, ⇧⌘O, the menu on the deck's name) shows a display or one app's window live in the presenter view, with the pointer tools, camera, captions, polls, black screen, timer and prompter working on it. A display is presented as it is, with Bema's layer over it. A window is shown live with the drawings on it, in a window to share on a call or full screen on another display. Notes are typed or pasted in the notes panel and remembered on this Mac.
 - Needs macOS's Screen Recording permission, asked for only from the picker. No sound is captured and nothing is saved.
-- Checked: tests for which windows are offered, sizes, remembered notes, the show's life cycle and the audience's window; renders of the top bar, picker cards and welcome card; and a live check on a made-up window (`BEMA_LIVE=1 swift test --filter ScreenShareLive`): the picture arrives, follows a resize, a drawing shows in a capture of the audience's window, and closing the window ends the show and removes the audience's window. The maintainer tried a development build and it worked. Not checked one by one: sharing in each of Teams, Zoom and Meet, a whole display, full screen on a second display, and the first-time permission request.
+- Checked: tests for which windows are offered, sizes, remembered notes, the show's life cycle and the audience's window; renders of the top bar, picker cards and welcome card; and a live check on a made-up window (`BEMA_LIVE=1 swift test --filter ScreenShareLive`): the picture arrives, follows a resize, a drawing shows in a capture of the audience's window, and closing the window ends the show and removes the audience's window. Not verified before release: the picker and presenter view in the running app, sharing in Teams, Zoom or Meet, a whole display, full screen on a second display, and the first-time permission request.
 
 ## 2026-12-01
 
