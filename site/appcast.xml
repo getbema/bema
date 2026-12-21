@@ -6,6 +6,15 @@
     <description>Bema updates</description>
     <language>en</language>
     <item>
+      <title>Version 0.1.23</title>
+      <pubDate>Mon, 21 Dec 2026 09:07:16 GMT</pubDate>
+      <sparkle:version>24</sparkle:version>
+      <sparkle:shortVersionString>0.1.23</sparkle:shortVersionString>
+      <sparkle:minimumSystemVersion>14.0</sparkle:minimumSystemVersion>
+      <description><![CDATA[<p>See the release notes on GitHub: https://github.com/getbema/bema/releases/tag/v0.1.23</p>]]></description>
+      <enclosure url="https://github.com/getbema/bema/releases/download/v0.1.23/Bema.dmg" type="application/octet-stream" sparkle:edSignature="d4SQXgUt1RK1jAODbLg4p2pf53k1DH21Uh8iN2szTBCBPU7rbykven2RspOCL8qU3v+7sEnAFT3wrJAGmGh/Dw==" length="5160433"/>
+    </item>
+    <item>
       <title>Version 0.1.22</title>
       <pubDate>Tue, 01 Dec 2026 10:51:33 GMT</pubDate>
       <sparkle:version>23</sparkle:version>
